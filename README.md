@@ -7,6 +7,7 @@ Página web que usa la cámara para detectar tu rostro y hace que una cabeza 3D 
 - `index.html`: estructura de la página
 - `style.css`: diseño
 - `app.js`: cámara, detección facial y animación de la cabeza 3D
+- `vrm-avatars.js`: 6 avatares VRM (conejo, robot, astronauta, alien, rana, osito) de la colección [100Avatars](https://opensourceavatars.com) de Polygonal Mind, licencia CC0. Se cargan desde Arweave.
 - `yorkie.js`: avatar de yorkshire hecho con formas de three.js (parpadea, abre la boca, mueve orejas y cola)
 - `models/avatar.glb`: avatar realista creado en Avaturn (copia el giro de cabeza)
 - `models/facecap.glb`: cabeza 3D con 52 gestos ARKit, modelo [Face Cap](https://www.bannaflak.com/face-cap) tomado de los ejemplos de three.js

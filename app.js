@@ -10,6 +10,7 @@ import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
 import { KTX2Loader } from "three/addons/loaders/KTX2Loader.js";
 import { MeshoptDecoder } from "three/addons/libs/meshopt_decoder.module.js";
 import { createYorkie } from "./yorkie.js";
+import { VRM_AVATARS, createVrmAvatar } from "./vrm-avatars.js";
 
 const WASM_URL = "https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@1.5.0/wasm";
 const MODEL_URL =
@@ -23,7 +24,7 @@ const overlay = document.getElementById("overlay");
 const overlayCtx = overlay.getContext("2d");
 const avatarCanvas = document.getElementById("avatar");
 const avatarMsg = document.getElementById("avatarMsg");
-const modeButtons = document.querySelectorAll("[data-mode]");
+
 const modeNote = document.getElementById("modeNote");
 const startBtn = document.getElementById("startBtn");
 const showMesh = document.getElementById("showMesh");
@@ -180,29 +181,51 @@ const yorkie = createYorkie();
 yorkie.group.visible = false;
 scene.add(yorkie.group);
 
+// ---------- Avatares VRM (100Avatars, CC0) ----------
+const vrmAvatars = {};
+const modesBox = document.querySelector(".modes");
+for (const [id, info] of Object.entries(VRM_AVATARS)) {
+  const av = createVrmAvatar(id, (msg) => {
+    if (mode !== id) return;
+    avatarMsg.hidden = !msg;
+    if (msg) avatarMsg.textContent = msg;
+  });
+  scene.add(av.group);
+  vrmAvatars[id] = av;
+  const btn = document.createElement("button");
+  btn.type = "button";
+  btn.className = "mode";
+  btn.dataset.mode = id;
+  btn.textContent = info.label;
+  modesBox.appendChild(btn);
+}
+
 // ---------- Selector de avatar ----------
 let mode = "face";
 const CAMERA = {
   face: { y: 1, z: 62, look: 0 },
   person: { y: -6, z: 110, look: -8 },
   dog: { y: 4, z: 72, look: -4 },
+  vrm: { y: 2, z: 95, look: -6 },
 };
 function setMode(m) {
   mode = m;
   headPivot.visible = m === "face";
   personGroup.visible = m === "person";
   yorkie.group.visible = m === "dog";
-  const c = CAMERA[m];
+  for (const [id, av] of Object.entries(vrmAvatars)) av.group.visible = m === id;
+  if (vrmAvatars[m]) vrmAvatars[m].load().catch(() => {});
+  const c = CAMERA[m] ?? CAMERA.vrm;
   camera.position.set(0, c.y, c.z);
   camera.lookAt(0, c.look, 0);
-  modeButtons.forEach((b) => b.classList.toggle("active", b.dataset.mode === m));
+  document.querySelectorAll("[data-mode]").forEach((b) => b.classList.toggle("active", b.dataset.mode === m));
   modeNote.textContent = {
     person: "Tu avatar de Avaturn copia el giro de tu cabeza. Su cara es fija: este tipo de avatar no trae gestos.",
     face: "Copia 52 gestos: parpadeo, sonrisa, boca, cejas, mirada y giro de cabeza.",
     dog: "El yorkshire gira la cabeza, parpadea, abre la boca, mueve los ojos, para las orejas con tus cejas y mueve la cola cuando sonríes.",
-  }[m];
+  }[m] ?? "Avatar VRM de la colección gratuita 100Avatars (CC0). Gira la cabeza, parpadea, abre la boca y sonríe contigo.";
 }
-modeButtons.forEach((b) => b.addEventListener("click", () => setMode(b.dataset.mode)));
+document.querySelectorAll("[data-mode]").forEach((b) => b.addEventListener("click", () => setMode(b.dataset.mode)));
 setMode("person");
 
 function resizeRenderer() {
@@ -352,11 +375,14 @@ function updateAvatar() {
   else if (!running && head) avatarMsg.textContent = "Esperando la cámara";
 }
 
+const clock = new THREE.Clock();
 function loop() {
   detect();
   updateAvatar();
   updatePerson();
   if (mode === "dog") yorkie.update(target.scores, target.quat, target.detected);
+  const dt = clock.getDelta();
+  vrmAvatars[mode]?.update(target.scores, target.quat, target.detected, dt);
   resizeRenderer();
   renderer.render(scene, camera);
   requestAnimationFrame(loop);
