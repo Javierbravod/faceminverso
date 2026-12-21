@@ -206,7 +206,7 @@ const CAMERA = {
   face: { y: 1, z: 62, look: 0 },
   person: { y: -6, z: 110, look: -8 },
   dog: { y: 4, z: 72, look: -4 },
-  vrm: { y: 0, z: 95, look: 0 },
+  vrm: { y: 0, z: 70, look: -4 },
 };
 function setMode(m) {
   mode = m;
