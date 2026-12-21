@@ -1,0 +1,45 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>FaceMinverso · Avatar que imita tu cara</title>
+  <meta name="description" content="Avatar en el navegador que copia tus expresiones faciales en tiempo real usando la cámara." />
+  <link rel="stylesheet" href="style.css" />
+</head>
+<body>
+  <header>
+    <h1>Face<span>Minverso</span></h1>
+    <p>Tu avatar copia tus gestos en tiempo real. Todo se procesa en tu navegador, ningún video sale de tu equipo.</p>
+  </header>
+
+  <main>
+    <section class="panel">
+      <h2>Tu cámara</h2>
+      <div class="stage">
+        <video id="webcam" autoplay playsinline muted></video>
+        <canvas id="overlay"></canvas>
+        <div id="placeholder">Presiona “Encender cámara” para empezar</div>
+      </div>
+      <div class="controls">
+        <button id="startBtn">Encender cámara</button>
+        <label><input type="checkbox" id="showMesh" checked /> Mostrar puntos del rostro</label>
+      </div>
+      <p id="status" class="status">Modelo sin cargar.</p>
+    </section>
+
+    <section class="panel">
+      <h2>Tu avatar</h2>
+      <div class="stage avatar-stage">
+        <canvas id="avatar" width="480" height="480"></canvas>
+      </div>
+      <h3>Expresiones detectadas</h3>
+      <ul id="expressions" class="bars"></ul>
+    </section>
+  </main>
+
+  <footer>Hecho por Minverso · Detección facial con MediaPipe Face Landmarker</footer>
+
+  <script type="module" src="app.js"></script>
+</body>
+</html>
