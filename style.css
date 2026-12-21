@@ -98,3 +98,7 @@ label { color: var(--muted); font-size: 0.9rem; cursor: pointer; }
 footer { text-align: center; padding: 18px; color: var(--muted); font-size: 0.8rem; }
 
 footer a { color: var(--accent); }
+
+.modes { display: flex; gap: 8px; margin-bottom: 12px; }
+.mode { background: var(--line); color: var(--muted); font-weight: 500; padding: 8px 14px; }
+.mode.active { background: var(--accent); color: #fff; }

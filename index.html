@@ -30,16 +30,21 @@
 
     <section class="panel">
       <h2>Tu avatar</h2>
+      <div class="modes">
+        <button type="button" class="mode" data-mode="face">Cabeza con gestos</button>
+        <button type="button" class="mode" data-mode="person">Mi avatar realista</button>
+      </div>
       <div class="stage avatar-stage">
         <canvas id="avatar"></canvas>
         <div id="avatarMsg" class="avatar-msg">Cargando avatar 3D…</div>
       </div>
+      <p id="modeNote" class="status"></p>
       <h3>Expresiones detectadas</h3>
       <ul id="expressions" class="bars"></ul>
     </section>
   </main>
 
-  <footer>Hecho por Minverso · Detección facial con MediaPipe · Cabeza 3D <a href="https://www.bannaflak.com/face-cap" target="_blank" rel="noopener">Face Cap</a> (ejemplos de three.js)</footer>
+  <footer>Hecho por Minverso · Detección facial con MediaPipe · Cabeza 3D <a href="https://www.bannaflak.com/face-cap" target="_blank" rel="noopener">Face Cap</a> (ejemplos de three.js) · Avatar realista creado con <a href="https://avaturn.me" target="_blank" rel="noopener">Avaturn</a></footer>
 
   <script type="importmap">
     {

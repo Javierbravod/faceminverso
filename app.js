@@ -15,12 +15,15 @@ const MODEL_URL =
   "https://storage.googleapis.com/mediapipe-models/face_landmarker/face_landmarker/float16/1/face_landmarker.task";
 const BASIS_URL = "https://cdn.jsdelivr.net/npm/three@0.188.0/examples/jsm/libs/basis/";
 const AVATAR_URL = "models/facecap.glb";
+const PERSON_URL = "models/avatar.glb"; // avatar realista creado en Avaturn
 
 const video = document.getElementById("webcam");
 const overlay = document.getElementById("overlay");
 const overlayCtx = overlay.getContext("2d");
 const avatarCanvas = document.getElementById("avatar");
 const avatarMsg = document.getElementById("avatarMsg");
+const modeButtons = document.querySelectorAll("[data-mode]");
+const modeNote = document.getElementById("modeNote");
 const startBtn = document.getElementById("startBtn");
 const showMesh = document.getElementById("showMesh");
 const statusEl = document.getElementById("status");
@@ -116,6 +119,78 @@ new GLTFLoader()
       avatarMsg.textContent = "No se pudo cargar el avatar 3D.";
     }
   );
+
+// ---------- Avatar realista (Avaturn) ----------
+// Este tipo de avatar tiene la cara fija (sin gestos), así que solo copia el giro de la cabeza
+// repartido entre el cuello y la cabeza.
+const personGroup = new THREE.Group();
+personGroup.visible = false;
+scene.add(personGroup);
+let personHead = null, personNeck = null;
+const rest = {}; // rotación de reposo de cada hueso, en espacio local y mundo
+
+new GLTFLoader().load(
+  PERSON_URL,
+  (gltf) => {
+    const model = gltf.scene;
+    model.scale.setScalar(100); // de metros a centímetros, como la cabeza Face Cap
+    personGroup.add(model);
+    model.updateMatrixWorld(true);
+    personHead = model.getObjectByName("Head");
+    personNeck = model.getObjectByName("Neck");
+    // Bajamos los brazos de la pose en T para que se vea natural
+    const armL = model.getObjectByName("LeftArm"), armR = model.getObjectByName("RightArm");
+    if (armL && armR) {
+      armL.rotateX(THREE.MathUtils.degToRad(70));
+      armR.rotateX(THREE.MathUtils.degToRad(70));
+    }
+    // Centramos el avatar para que la cabeza quede en el origen
+    const headPos = new THREE.Vector3();
+    personHead.getWorldPosition(headPos);
+    model.position.sub(headPos).add(new THREE.Vector3(0, -4, 0));
+    model.updateMatrixWorld(true);
+    for (const bone of [personNeck, personHead]) {
+      rest[bone.name] = { local: bone.quaternion.clone(), world: bone.getWorldQuaternion(new THREE.Quaternion()) };
+    }
+  },
+  undefined,
+  (err) => console.error("No se pudo cargar avatar.glb", err)
+);
+
+const tmpQ = new THREE.Quaternion(), tmpQ2 = new THREE.Quaternion(), personQuat = new THREE.Quaternion();
+// Gira un hueso para que su orientación en el mundo sea "rot" aplicada sobre la de reposo
+function orientBone(bone, rot) {
+  const target = tmpQ.copy(rot).multiply(rest[bone.name].world);
+  const parentWorld = bone.parent.getWorldQuaternion(tmpQ2);
+  bone.quaternion.copy(parentWorld.invert().multiply(target));
+  bone.updateMatrixWorld(true);
+}
+
+function updatePerson() {
+  if (!personHead) return;
+  personQuat.slerp(target.detected ? target.quat : neutralQuat, 0.5);
+  const neckPart = new THREE.Quaternion().slerp(personQuat, 0.4);
+  orientBone(personNeck, neckPart);
+  orientBone(personHead, personQuat);
+}
+
+// ---------- Selector de avatar ----------
+let mode = "face";
+const CAMERA_Z = { face: 62, person: 110 };
+function setMode(m) {
+  mode = m;
+  headPivot.visible = m === "face";
+  personGroup.visible = m === "person";
+  camera.position.set(0, m === "person" ? -6 : 1, CAMERA_Z[m]);
+  camera.lookAt(0, m === "person" ? -8 : 0, 0);
+  modeButtons.forEach((b) => b.classList.toggle("active", b.dataset.mode === m));
+  modeNote.textContent =
+    m === "person"
+      ? "Tu avatar de Avaturn copia el giro de tu cabeza. Su cara es fija: este tipo de avatar no trae gestos."
+      : "Copia 52 gestos: parpadeo, sonrisa, boca, cejas, mirada y giro de cabeza.";
+}
+modeButtons.forEach((b) => b.addEventListener("click", () => setMode(b.dataset.mode)));
+setMode("person");
 
 function resizeRenderer() {
   const w = avatarCanvas.clientWidth, h = avatarCanvas.clientHeight;
@@ -267,6 +342,7 @@ function updateAvatar() {
 function loop() {
   detect();
   updateAvatar();
+  updatePerson();
   resizeRenderer();
   renderer.render(scene, camera);
   requestAnimationFrame(loop);
