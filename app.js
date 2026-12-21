@@ -9,6 +9,7 @@ import * as THREE from "three";
 import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
 import { KTX2Loader } from "three/addons/loaders/KTX2Loader.js";
 import { MeshoptDecoder } from "three/addons/libs/meshopt_decoder.module.js";
+import { RoomEnvironment } from "three/addons/environments/RoomEnvironment.js";
 import { createYorkie } from "./yorkie.js";
 import { VRM_AVATARS, createVrmAvatar } from "./vrm-avatars.js";
 
@@ -68,12 +69,16 @@ renderer.outputColorSpace = THREE.SRGBColorSpace;
 
 const scene = new THREE.Scene();
 scene.scale.x = -1; // espejo, igual que la cámara
+// Luz ambiental tipo estudio: da reflejos y sombras suaves realistas a la piel y la ropa
+const pmrem = new THREE.PMREMGenerator(renderer);
+scene.environment = pmrem.fromScene(new RoomEnvironment(), 0.04).texture;
+scene.environmentIntensity = 0.8;
 const camera = new THREE.PerspectiveCamera(28, 1, 1, 1000);
 camera.position.set(0, 1, 62);
 camera.lookAt(0, 0, 0);
 
-scene.add(new THREE.HemisphereLight(0xffffff, 0x333344, 1.3));
-const key = new THREE.DirectionalLight(0xfff2e6, 2.0);
+scene.add(new THREE.HemisphereLight(0xffffff, 0x333344, 0.6));
+const key = new THREE.DirectionalLight(0xfff2e6, 1.6);
 key.position.set(-20, 25, 40);
 scene.add(key);
 const rim = new THREE.DirectionalLight(0x88aaff, 1.2);
