@@ -317,6 +317,13 @@ demoBtn.onclick = () => {
   if (!demo) { target.detected = false; target.scores = {}; }
 };
 demoBtn.classList.toggle("active", demo);
+function showBars(scores) {
+  for (const k of Object.keys(SHOWN)) {
+    const v = scores[k] ?? 0;
+    bars[k].fill.style.width = (v * 100).toFixed(0) + "%";
+    bars[k].val.textContent = (v * 100).toFixed(0);
+  }
+}
 function runDemo(t) {
   const sec = t / 1000;
   const blink = (sec % 3.2) < 0.15 ? 1 : 0;
@@ -328,6 +335,7 @@ function runDemo(t) {
     mouthSmileLeft: smile, mouthSmileRight: smile,
     browInnerUp: Math.max(0, Math.sin(sec * 0.6 + 2)) * 0.8,
   };
+  showBars(target.scores);
   target.quat.setFromEuler(new THREE.Euler(Math.sin(sec * 0.8) * 0.15, Math.sin(sec * 0.5) * 0.5, Math.sin(sec * 0.7) * 0.12));
 }
 
@@ -360,11 +368,7 @@ function detect() {
   for (const c of result.faceBlendshapes?.[0]?.categories ?? []) scores[c.categoryName] = c.score;
   target.scores = scores;
 
-  for (const k of Object.keys(SHOWN)) {
-    const v = scores[k] ?? 0;
-    bars[k].fill.style.width = (v * 100).toFixed(0) + "%";
-    bars[k].val.textContent = (v * 100).toFixed(0);
-  }
+  showBars(scores);
 
   // Giro de la cabeza: tomamos solo la rotación de la matriz de MediaPipe
   const m = result.facialTransformationMatrixes?.[0]?.data;

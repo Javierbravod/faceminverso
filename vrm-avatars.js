@@ -6,7 +6,7 @@ import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
 import { VRMLoaderPlugin, VRMUtils } from "@pixiv/three-vrm";
 
 export const VRM_AVATARS = {
-  rabbit: { label: "Conejo", url: "https://arweave.net/RymRtrmhHx_f9ZDvtvIQb1noTHvILdjoTg5G7L2DR-8" },
+  rabbit: { label: "Conejo", url: "https://arweave.net/RymRtrmhHx_f9ZDvtvIQb1noTHvILdjoTg5G7L2DR-8", zoom: 2.2 },
   robot: { label: "Robot", url: "https://arweave.net/DUR8v-IugXppdMBxPdE1rDO2dZCJJ7ZgBTXSRgPJFNo" },
   astronaut: { label: "Astronauta", url: "https://arweave.net/T0c0z_XEPQHy3vyXz31XB22s_6JTqHdnau8exq_I8tI" },
   alien: { label: "Alien", url: "https://arweave.net/FB3g343NrNmQrr4V0191V93pbzOVwTiQWF3PEcL4MNg" },
@@ -49,7 +49,7 @@ export function createVrmAvatar(id, onStatus) {
           model.updateMatrixWorld(true);
           const box = new THREE.Box3().setFromObject(model);
           const size = box.getSize(new THREE.Vector3());
-          model.scale.setScalar(40 / Math.max(size.y, 1e-6));
+          model.scale.setScalar((40 * (VRM_AVATARS[id].zoom ?? 1)) / Math.max(size.y, 1e-6));
           model.updateMatrixWorld(true);
           // Centramos en la cabeza para ver cara y hombros
           const headPos = new THREE.Vector3();
