@@ -1,12 +1,13 @@
 # FaceMinverso
 
-Página web que usa la cámara para detectar tu rostro y hace que un avatar copie tus expresiones en tiempo real (parpadeo, sonrisa, boca abierta, cejas y giro de cabeza). Usa MediaPipe Face Landmarker y todo corre en el navegador: el video no se envía a ningún servidor.
+Página web que usa la cámara para detectar tu rostro y hace que una cabeza 3D copie tus expresiones en tiempo real (52 gestos: parpadeo, sonrisa, boca, cejas, mirada y giro de cabeza). Usa MediaPipe Face Landmarker para la detección y three.js para el 3D. Todo corre en el navegador: el video no se envía a ningún servidor.
 
 ## Archivos
 
 - `index.html`: estructura de la página
 - `style.css`: diseño
-- `app.js`: cámara, detección facial y dibujo del avatar
+- `app.js`: cámara, detección facial y animación de la cabeza 3D
+- `models/facecap.glb`: cabeza 3D con 52 gestos ARKit, modelo [Face Cap](https://www.bannaflak.com/face-cap) tomado de los ejemplos de three.js
 
 ## Probarla en tu computador
 

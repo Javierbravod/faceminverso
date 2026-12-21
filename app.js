@@ -1,27 +1,33 @@
-// FaceMinverso: detecta el rostro con la cámara y hace que un avatar copie las expresiones.
-// Usa MediaPipe Face Landmarker, que corre 100% en el navegador.
+// FaceMinverso: detecta el rostro con la cámara y hace que una cabeza 3D copie las expresiones.
+// Usa MediaPipe Face Landmarker (detección) y three.js (render 3D). Todo corre en el navegador.
 import {
   FaceLandmarker,
   FilesetResolver,
   DrawingUtils,
 } from "https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@1.5.0/vision_bundle.mjs";
+import * as THREE from "three";
+import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
+import { KTX2Loader } from "three/addons/loaders/KTX2Loader.js";
+import { MeshoptDecoder } from "three/addons/libs/meshopt_decoder.module.js";
 
 const WASM_URL = "https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@1.5.0/wasm";
 const MODEL_URL =
   "https://storage.googleapis.com/mediapipe-models/face_landmarker/face_landmarker/float16/1/face_landmarker.task";
+const BASIS_URL = "https://cdn.jsdelivr.net/npm/three@0.188.0/examples/jsm/libs/basis/";
+const AVATAR_URL = "models/facecap.glb";
 
 const video = document.getElementById("webcam");
 const overlay = document.getElementById("overlay");
 const overlayCtx = overlay.getContext("2d");
-const avatar = document.getElementById("avatar");
-const ctx = avatar.getContext("2d");
+const avatarCanvas = document.getElementById("avatar");
+const avatarMsg = document.getElementById("avatarMsg");
 const startBtn = document.getElementById("startBtn");
 const showMesh = document.getElementById("showMesh");
 const statusEl = document.getElementById("status");
 const placeholder = document.getElementById("placeholder");
 const exprList = document.getElementById("expressions");
 
-// Expresiones que mostramos en las barras (nombre interno -> etiqueta)
+// Expresiones que mostramos en las barras (nombre de MediaPipe -> etiqueta)
 const SHOWN = {
   eyeBlinkLeft: "Parpadeo izq.",
   eyeBlinkRight: "Parpadeo der.",
@@ -34,19 +40,12 @@ const SHOWN = {
   cheekPuff: "Inflar mejillas",
 };
 
-// Estado suavizado del avatar (evita temblores)
-const face = {
-  blinkL: 0, blinkR: 0, jaw: 0, smile: 0, browUp: 0, browDown: 0,
-  pucker: 0, puff: 0, yaw: 0, pitch: 0, roll: 0, lookX: 0, lookY: 0,
-  detected: false,
-};
-
 let landmarker = null;
 let drawing = null;
 let lastVideoTime = -1;
 let running = false;
 
-// Barras de expresiones
+// ---------- Barras de expresiones ----------
 const bars = {};
 for (const [key, label] of Object.entries(SHOWN)) {
   const li = document.createElement("li");
@@ -56,6 +55,85 @@ for (const [key, label] of Object.entries(SHOWN)) {
   bars[key] = { fill: li.querySelector("i"), val: li.querySelector(".val") };
 }
 
+// ---------- Escena 3D ----------
+const renderer = new THREE.WebGLRenderer({ canvas: avatarCanvas, antialias: true, alpha: true });
+renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+renderer.toneMapping = THREE.ACESFilmicToneMapping;
+renderer.outputColorSpace = THREE.SRGBColorSpace;
+
+const scene = new THREE.Scene();
+scene.scale.x = -1; // espejo, igual que la cámara
+const camera = new THREE.PerspectiveCamera(28, 1, 1, 1000);
+camera.position.set(0, 1, 62);
+camera.lookAt(0, 0, 0);
+
+scene.add(new THREE.HemisphereLight(0xffffff, 0x333344, 1.3));
+const key = new THREE.DirectionalLight(0xfff2e6, 2.0);
+key.position.set(-20, 25, 40);
+scene.add(key);
+const rim = new THREE.DirectionalLight(0x88aaff, 1.2);
+rim.position.set(25, 10, -30);
+scene.add(rim);
+
+// Contenedor que gira con tu cabeza
+const headPivot = new THREE.Object3D();
+scene.add(headPivot);
+
+// El modelo Face Cap no está en el mismo sistema que MediaPipe: esta transformación lo
+// deja de frente, en centímetros y centrado (valores del ejemplo oficial de three.js).
+const registration = new THREE.Object3D();
+registration.scale.setScalar(0.958);
+registration.rotation.x = Math.PI / 2;
+registration.position.set(0, 0.12, 1.18);
+headPivot.add(registration);
+
+let head = null, eyeL = null, eyeR = null;
+const morphIndex = {}; // nombre de MediaPipe -> índice del morph target
+const eyeLimit = THREE.MathUtils.degToRad(30);
+
+const ktx2 = new KTX2Loader().setTranscoderPath(BASIS_URL).detectSupport(renderer);
+new GLTFLoader()
+  .setKTX2Loader(ktx2)
+  .setMeshoptDecoder(MeshoptDecoder)
+  .load(
+    AVATAR_URL,
+    (gltf) => {
+      const group = gltf.scene.getObjectByName("grp_transform");
+      registration.add(group);
+      head = group.getObjectByName("mesh_2");
+      eyeL = group.getObjectByName("eyeLeft");
+      eyeR = group.getObjectByName("eyeRight");
+      // Los nombres del modelo usan _L/_R; MediaPipe usa Left/Right
+      for (const [name, idx] of Object.entries(head.morphTargetDictionary)) {
+        const mp = name.replace(/^blendShape1\./, "").replace(/_L$/, "Left").replace(/_R$/, "Right");
+        morphIndex[mp] = idx;
+      }
+      avatarMsg.textContent = "Esperando la cámara";
+    },
+    undefined,
+    (err) => {
+      console.error(err);
+      avatarMsg.textContent = "No se pudo cargar el avatar 3D.";
+    }
+  );
+
+function resizeRenderer() {
+  const w = avatarCanvas.clientWidth, h = avatarCanvas.clientHeight;
+  if (!w || !h) return;
+  const c = renderer.domElement;
+  if (c.width !== Math.round(w * renderer.getPixelRatio()) || c.height !== Math.round(h * renderer.getPixelRatio())) {
+    renderer.setSize(w, h, false);
+    camera.aspect = w / h;
+    camera.updateProjectionMatrix();
+  }
+}
+
+// Valores objetivo (de la cámara) y actuales (suavizados)
+const target = { scores: {}, quat: new THREE.Quaternion(), detected: false };
+const tmpM = new THREE.Matrix4(), tmpP = new THREE.Vector3(), tmpS = new THREE.Vector3();
+const neutralQuat = new THREE.Quaternion();
+
+// ---------- Cámara y MediaPipe ----------
 async function loadModel() {
   statusEl.textContent = "Cargando modelo de detección facial…";
   const fileset = await FilesetResolver.forVisionTasks(WASM_URL);
@@ -69,8 +147,7 @@ async function loadModel() {
   try {
     landmarker = await FaceLandmarker.createFromOptions(fileset, opts);
   } catch {
-    // Si la GPU no está disponible, usamos la CPU
-    opts.baseOptions.delegate = "CPU";
+    opts.baseOptions.delegate = "CPU"; // si la GPU no está disponible
     landmarker = await FaceLandmarker.createFromOptions(fileset, opts);
   }
   drawing = new DrawingUtils(overlayCtx);
@@ -109,15 +186,14 @@ function stop() {
   video.srcObject = null;
   placeholder.hidden = false;
   overlayCtx.clearRect(0, 0, overlay.width, overlay.height);
-  face.detected = false;
+  target.detected = false;
+  target.scores = {};
   statusEl.textContent = "Cámara apagada.";
   startBtn.textContent = "Encender cámara";
   startBtn.onclick = start;
 }
 
 startBtn.onclick = start;
-
-const lerp = (a, b, t) => a + (b - a) * t;
 
 function detect() {
   if (!running || !landmarker || video.readyState < 2) return;
@@ -133,134 +209,66 @@ function detect() {
   overlayCtx.clearRect(0, 0, overlay.width, overlay.height);
 
   const marks = result.faceLandmarks?.[0];
-  face.detected = !!marks;
+  target.detected = !!marks;
   if (!marks) return;
 
   if (showMesh.checked) {
-    drawing.drawConnectors(marks, FaceLandmarker.FACE_LANDMARKS_TESSELATION, {
-      color: "#5b8cff55", lineWidth: 0.6,
-    });
+    drawing.drawConnectors(marks, FaceLandmarker.FACE_LANDMARKS_TESSELATION, { color: "#5b8cff55", lineWidth: 0.6 });
     drawing.drawConnectors(marks, FaceLandmarker.FACE_LANDMARKS_LEFT_EYE, { color: "#5b8cff" });
     drawing.drawConnectors(marks, FaceLandmarker.FACE_LANDMARKS_RIGHT_EYE, { color: "#5b8cff" });
     drawing.drawConnectors(marks, FaceLandmarker.FACE_LANDMARKS_LIPS, { color: "#ff6b8b" });
   }
 
-  // Blendshapes: 52 valores de 0 a 1 con la intensidad de cada gesto
-  const bs = {};
-  for (const c of result.faceBlendshapes?.[0]?.categories ?? []) bs[c.categoryName] = c.score;
+  // 52 valores de 0 a 1 con la intensidad de cada gesto
+  const scores = {};
+  for (const c of result.faceBlendshapes?.[0]?.categories ?? []) scores[c.categoryName] = c.score;
+  target.scores = scores;
 
-  for (const key of Object.keys(SHOWN)) {
-    const v = bs[key] ?? 0;
-    bars[key].fill.style.width = (v * 100).toFixed(0) + "%";
-    bars[key].val.textContent = (v * 100).toFixed(0);
+  for (const k of Object.keys(SHOWN)) {
+    const v = scores[k] ?? 0;
+    bars[k].fill.style.width = (v * 100).toFixed(0) + "%";
+    bars[k].val.textContent = (v * 100).toFixed(0);
   }
 
-  // La imagen está en espejo, así que izquierda y derecha se cruzan
-  const k = 0.5;
-  face.blinkL = lerp(face.blinkL, bs.eyeBlinkRight ?? 0, k);
-  face.blinkR = lerp(face.blinkR, bs.eyeBlinkLeft ?? 0, k);
-  face.jaw = lerp(face.jaw, bs.jawOpen ?? 0, k);
-  face.smile = lerp(face.smile, ((bs.mouthSmileLeft ?? 0) + (bs.mouthSmileRight ?? 0)) / 2, k);
-  face.browUp = lerp(face.browUp, bs.browInnerUp ?? 0, k);
-  face.browDown = lerp(face.browDown, ((bs.browDownLeft ?? 0) + (bs.browDownRight ?? 0)) / 2, k);
-  face.pucker = lerp(face.pucker, bs.mouthPucker ?? 0, k);
-  face.puff = lerp(face.puff, bs.cheekPuff ?? 0, k);
-  face.lookX = lerp(face.lookX, (bs.eyeLookOutRight ?? 0) - (bs.eyeLookInRight ?? 0), k);
-  face.lookY = lerp(face.lookY, (bs.eyeLookDownLeft ?? 0) - (bs.eyeLookUpLeft ?? 0), k);
-
-  // Rotación de la cabeza a partir de la matriz de transformación
+  // Giro de la cabeza: tomamos solo la rotación de la matriz de MediaPipe
   const m = result.facialTransformationMatrixes?.[0]?.data;
   if (m) {
-    const yaw = Math.asin(Math.max(-1, Math.min(1, -m[2])));
-    const pitch = Math.atan2(m[6], m[10]);
-    const roll = Math.atan2(m[1], m[0]);
-    face.yaw = lerp(face.yaw, -yaw, k);
-    face.pitch = lerp(face.pitch, pitch, k);
-    face.roll = lerp(face.roll, -roll, k);
+    tmpM.fromArray(m).decompose(tmpP, target.quat, tmpS);
   }
 }
 
-function drawAvatar() {
-  const W = avatar.width, H = avatar.height;
-  ctx.clearRect(0, 0, W, H);
+function updateAvatar() {
+  if (!head) return;
+  const k = 0.5; // suavizado
+  const s = target.detected ? target.scores : {};
 
-  const cx = W / 2 + face.yaw * 120;
-  const cy = H / 2 + 10 + face.pitch * 80;
-
-  ctx.save();
-  ctx.translate(cx, cy);
-  ctx.rotate(face.roll);
-
-  // Cabeza
-  const headW = 150 + face.puff * 14;
-  ctx.fillStyle = face.detected ? "#ffd39b" : "#c9b08a";
-  ctx.beginPath();
-  ctx.ellipse(0, 0, headW, 175, 0, 0, Math.PI * 2);
-  ctx.fill();
-
-  // Mejillas
-  ctx.fillStyle = `rgba(255,120,120,${0.25 + face.smile * 0.35})`;
-  for (const s of [-1, 1]) {
-    ctx.beginPath();
-    ctx.ellipse(s * 90, 55, 28 + face.puff * 10, 18, 0, 0, Math.PI * 2);
-    ctx.fill();
+  const infl = head.morphTargetInfluences;
+  for (const [name, idx] of Object.entries(morphIndex)) {
+    infl[idx] += ((s[name] ?? 0) - infl[idx]) * k;
   }
 
-  // Ojos
-  const eyeOffX = face.yaw * 25;
-  for (const [s, blink] of [[-1, face.blinkL], [1, face.blinkR]]) {
-    const ex = s * 55 + eyeOffX;
-    const ey = -25;
-    const open = Math.max(0.06, 1 - blink * 1.1);
-    ctx.fillStyle = "#fff";
-    ctx.beginPath();
-    ctx.ellipse(ex, ey, 30, 24 * open, 0, 0, Math.PI * 2);
-    ctx.fill();
-    if (open > 0.2) {
-      ctx.fillStyle = "#2b2f3a";
-      ctx.beginPath();
-      ctx.arc(ex - face.lookX * 12 * s, ey + face.lookY * 8, 11 * Math.min(1, open + 0.2), 0, Math.PI * 2);
-      ctx.fill();
-    }
-    // Cejas
-    const by = ey - 42 - face.browUp * 22 + face.browDown * 10;
-    ctx.strokeStyle = "#5a3d24";
-    ctx.lineWidth = 9;
-    ctx.lineCap = "round";
-    // El extremo interior de la ceja baja al fruncir el ceño y sube con las cejas arriba
-    const innerX = ex - s * 28;
-    const outerX = ex + s * 28;
-    const innerY = by + face.browDown * 12 - face.browUp * 8;
-    ctx.beginPath();
-    ctx.moveTo(outerX, by);
-    ctx.lineTo(innerX, innerY);
-    ctx.stroke();
-  }
+  // Los ojos no tienen morph targets: se giran según hacia dónde miras
+  const lh = (s.eyeLookInLeft ?? 0) - (s.eyeLookOutLeft ?? 0);
+  const rh = (s.eyeLookOutRight ?? 0) - (s.eyeLookInRight ?? 0);
+  const lv = (s.eyeLookDownLeft ?? 0) - (s.eyeLookUpLeft ?? 0);
+  const rv = (s.eyeLookDownRight ?? 0) - (s.eyeLookUpRight ?? 0);
+  eyeL.rotation.z += (lh * eyeLimit - eyeL.rotation.z) * k;
+  eyeR.rotation.z += (rh * eyeLimit - eyeR.rotation.z) * k;
+  eyeL.rotation.x += (lv * eyeLimit - eyeL.rotation.x) * k;
+  eyeR.rotation.x += (rv * eyeLimit - eyeR.rotation.x) * k;
 
-  // Boca
-  const my = 80;
-  const mouthW = 55 * (1 + face.smile * 0.45) * (1 - face.pucker * 0.55);
-  const openH = 6 + face.jaw * 60;
-  ctx.fillStyle = "#7a2034";
-  ctx.beginPath();
-  ctx.moveTo(-mouthW, my - face.smile * 14);
-  ctx.quadraticCurveTo(0, my + openH + face.smile * 20, mouthW, my - face.smile * 14);
-  ctx.quadraticCurveTo(0, my + face.smile * 6 - openH * 0.15, -mouthW, my - face.smile * 14);
-  ctx.fill();
+  headPivot.quaternion.slerp(target.detected ? target.quat : neutralQuat, k);
 
-  ctx.restore();
-
-  if (!face.detected) {
-    ctx.fillStyle = "#9aa3b2";
-    ctx.font = "16px system-ui";
-    ctx.textAlign = "center";
-    ctx.fillText(running ? "Buscando tu cara…" : "Esperando la cámara", W / 2, H - 20);
-  }
+  avatarMsg.hidden = target.detected;
+  if (!target.detected && running) avatarMsg.textContent = "Buscando tu cara…";
+  else if (!running && head) avatarMsg.textContent = "Esperando la cámara";
 }
 
 function loop() {
   detect();
-  drawAvatar();
+  updateAvatar();
+  resizeRenderer();
+  renderer.render(scene, camera);
   requestAnimationFrame(loop);
 }
 loop();

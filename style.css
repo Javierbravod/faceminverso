@@ -51,7 +51,11 @@ main {
   border-radius: 10px;
   overflow: hidden;
 }
-.avatar-stage { aspect-ratio: 1 / 1; background: #12161d; }
+.avatar-stage { aspect-ratio: 1 / 1; background: radial-gradient(circle at 50% 40%, #2a3140, #12161d 70%); }
+.avatar-msg {
+  position: absolute; left: 0; right: 0; bottom: 14px;
+  text-align: center; color: var(--muted); font-size: 0.9rem;
+}
 
 /* Espejo: la imagen se ve como en un espejo */
 #webcam, #overlay {
@@ -92,3 +96,5 @@ label { color: var(--muted); font-size: 0.9rem; cursor: pointer; }
 .bars .val { text-align: right; color: var(--muted); font-variant-numeric: tabular-nums; }
 
 footer { text-align: center; padding: 18px; color: var(--muted); font-size: 0.8rem; }
+
+footer a { color: var(--accent); }

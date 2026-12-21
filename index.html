@@ -10,7 +10,7 @@
 <body>
   <header>
     <h1>Face<span>Minverso</span></h1>
-    <p>Tu avatar copia tus gestos en tiempo real. Todo se procesa en tu navegador, ningún video sale de tu equipo.</p>
+    <p>Una cabeza 3D copia tus gestos en tiempo real. Todo se procesa en tu navegador, ningún video sale de tu equipo.</p>
   </header>
 
   <main>
@@ -31,15 +31,24 @@
     <section class="panel">
       <h2>Tu avatar</h2>
       <div class="stage avatar-stage">
-        <canvas id="avatar" width="480" height="480"></canvas>
+        <canvas id="avatar"></canvas>
+        <div id="avatarMsg" class="avatar-msg">Cargando avatar 3D…</div>
       </div>
       <h3>Expresiones detectadas</h3>
       <ul id="expressions" class="bars"></ul>
     </section>
   </main>
 
-  <footer>Hecho por Minverso · Detección facial con MediaPipe Face Landmarker</footer>
+  <footer>Hecho por Minverso · Detección facial con MediaPipe · Cabeza 3D <a href="https://www.bannaflak.com/face-cap" target="_blank" rel="noopener">Face Cap</a> (ejemplos de three.js)</footer>
 
+  <script type="importmap">
+    {
+      "imports": {
+        "three": "https://cdn.jsdelivr.net/npm/three@0.188.0/build/three.module.js",
+        "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.188.0/examples/jsm/"
+      }
+    }
+  </script>
   <script type="module" src="app.js"></script>
 </body>
 </html>
