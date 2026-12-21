@@ -39,18 +39,21 @@ export function createVrmAvatar(id, onStatus) {
           VRMUtils.combineSkeletons?.(gltf.scene);
           VRMUtils.rotateVRM0(vrm); // los VRM 0.x miran hacia -Z
           const model = vrm.scene;
-          model.scale.setScalar(100); // metros -> centímetros
           group.add(model);
           // Bajar los brazos de la pose en T
           const h = vrm.humanoid;
           h.getNormalizedBoneNode("leftUpperArm")?.rotation.set(0, 0, -1.2);
           h.getNormalizedBoneNode("rightUpperArm")?.rotation.set(0, 0, 1.2);
           vrm.update(0);
+          // Cada avatar tiene otro tamaño: lo escalamos para que mida 40 unidades y lo centramos
           model.updateMatrixWorld(true);
-          // Centrar la cabeza en el origen
-          const p = new THREE.Vector3();
-          h.getRawBoneNode("head").getWorldPosition(p);
-          model.position.sub(p).add(new THREE.Vector3(0, -3, 0));
+          const box = new THREE.Box3().setFromObject(model);
+          const size = box.getSize(new THREE.Vector3());
+          model.scale.setScalar(40 / Math.max(size.y, 1e-6));
+          model.updateMatrixWorld(true);
+          box.setFromObject(model);
+          const center = box.getCenter(new THREE.Vector3());
+          model.position.sub(center);
           for (const name of ["neck", "head"]) {
             const b = h.getNormalizedBoneNode(name);
             if (b) restWorld[name] = b.quaternion.clone();

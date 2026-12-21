@@ -206,7 +206,7 @@ const CAMERA = {
   face: { y: 1, z: 62, look: 0 },
   person: { y: -6, z: 110, look: -8 },
   dog: { y: 4, z: 72, look: -4 },
-  vrm: { y: 2, z: 95, look: -6 },
+  vrm: { y: 0, z: 95, look: 0 },
 };
 function setMode(m) {
   mode = m;
@@ -375,13 +375,15 @@ function updateAvatar() {
   else if (!running && head) avatarMsg.textContent = "Esperando la cámara";
 }
 
-const clock = new THREE.Clock();
+let lastTime = performance.now();
 function loop() {
   detect();
   updateAvatar();
   updatePerson();
   if (mode === "dog") yorkie.update(target.scores, target.quat, target.detected);
-  const dt = clock.getDelta();
+  const now = performance.now();
+  const dt = Math.min(0.1, (now - lastTime) / 1000);
+  lastTime = now;
   vrmAvatars[mode]?.update(target.scores, target.quat, target.detected, dt);
   resizeRenderer();
   renderer.render(scene, camera);
