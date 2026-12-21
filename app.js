@@ -9,6 +9,7 @@ import * as THREE from "three";
 import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
 import { KTX2Loader } from "three/addons/loaders/KTX2Loader.js";
 import { MeshoptDecoder } from "three/addons/libs/meshopt_decoder.module.js";
+import { createYorkie } from "./yorkie.js";
 
 const WASM_URL = "https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@1.5.0/wasm";
 const MODEL_URL =
@@ -174,20 +175,32 @@ function updatePerson() {
   orientBone(personHead, personQuat);
 }
 
+// ---------- Yorkshire (hecho con formas, sin archivo) ----------
+const yorkie = createYorkie();
+yorkie.group.visible = false;
+scene.add(yorkie.group);
+
 // ---------- Selector de avatar ----------
 let mode = "face";
-const CAMERA_Z = { face: 62, person: 110 };
+const CAMERA = {
+  face: { y: 1, z: 62, look: 0 },
+  person: { y: -6, z: 110, look: -8 },
+  dog: { y: 4, z: 72, look: -4 },
+};
 function setMode(m) {
   mode = m;
   headPivot.visible = m === "face";
   personGroup.visible = m === "person";
-  camera.position.set(0, m === "person" ? -6 : 1, CAMERA_Z[m]);
-  camera.lookAt(0, m === "person" ? -8 : 0, 0);
+  yorkie.group.visible = m === "dog";
+  const c = CAMERA[m];
+  camera.position.set(0, c.y, c.z);
+  camera.lookAt(0, c.look, 0);
   modeButtons.forEach((b) => b.classList.toggle("active", b.dataset.mode === m));
-  modeNote.textContent =
-    m === "person"
-      ? "Tu avatar de Avaturn copia el giro de tu cabeza. Su cara es fija: este tipo de avatar no trae gestos."
-      : "Copia 52 gestos: parpadeo, sonrisa, boca, cejas, mirada y giro de cabeza.";
+  modeNote.textContent = {
+    person: "Tu avatar de Avaturn copia el giro de tu cabeza. Su cara es fija: este tipo de avatar no trae gestos.",
+    face: "Copia 52 gestos: parpadeo, sonrisa, boca, cejas, mirada y giro de cabeza.",
+    dog: "El yorkshire gira la cabeza, parpadea, abre la boca, mueve los ojos, para las orejas con tus cejas y mueve la cola cuando sonríes.",
+  }[m];
 }
 modeButtons.forEach((b) => b.addEventListener("click", () => setMode(b.dataset.mode)));
 setMode("person");
@@ -343,6 +356,7 @@ function loop() {
   detect();
   updateAvatar();
   updatePerson();
+  if (mode === "dog") yorkie.update(target.scores, target.quat, target.detected);
   resizeRenderer();
   renderer.render(scene, camera);
   requestAnimationFrame(loop);
