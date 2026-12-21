@@ -54,7 +54,10 @@ export function createVrmAvatar(id, onStatus) {
           // Centramos en la cabeza para ver cara y hombros
           const headPos = new THREE.Vector3();
           h.getRawBoneNode("head").getWorldPosition(headPos);
-          model.position.sub(headPos).add(new THREE.Vector3(0, -2, 0));
+          box.setFromObject(model);
+          // Punto medio entre el hueso de la cabeza y la parte de arriba (orejas, cascos, etc.)
+          const focusY = (headPos.y + box.max.y) / 2;
+          model.position.sub(new THREE.Vector3(headPos.x, focusY, headPos.z)).add(new THREE.Vector3(0, -4, 0));
           for (const name of ["neck", "head"]) {
             const b = h.getNormalizedBoneNode(name);
             if (b) restWorld[name] = b.quaternion.clone();
