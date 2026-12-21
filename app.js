@@ -306,6 +306,31 @@ function stop() {
 
 startBtn.onclick = start;
 
+// ---------- Modo demo: mueve el avatar sin cámara ----------
+const demoBtn = document.getElementById("demoBtn");
+const params = new URLSearchParams(location.search);
+let demo = params.has("demo");
+const demoFixed = params.get("t"); // tiempo fijo, para pruebas
+demoBtn.onclick = () => {
+  demo = !demo;
+  demoBtn.classList.toggle("active", demo);
+  if (!demo) { target.detected = false; target.scores = {}; }
+};
+demoBtn.classList.toggle("active", demo);
+function runDemo(t) {
+  const sec = t / 1000;
+  const blink = (sec % 3.2) < 0.15 ? 1 : 0;
+  const smile = Math.max(0, Math.sin(sec * 0.9));
+  const jaw = Math.max(0, Math.sin(sec * 1.7 + 1)) * 0.7;
+  target.detected = true;
+  target.scores = {
+    eyeBlinkLeft: blink, eyeBlinkRight: blink, jawOpen: jaw,
+    mouthSmileLeft: smile, mouthSmileRight: smile,
+    browInnerUp: Math.max(0, Math.sin(sec * 0.6 + 2)) * 0.8,
+  };
+  target.quat.setFromEuler(new THREE.Euler(Math.sin(sec * 0.8) * 0.15, Math.sin(sec * 0.5) * 0.5, Math.sin(sec * 0.7) * 0.12));
+}
+
 function detect() {
   if (!running || !landmarker || video.readyState < 2) return;
   if (video.currentTime === lastVideoTime) return;
@@ -377,6 +402,8 @@ function updateAvatar() {
 
 let lastTime = performance.now();
 function loop() {
+  if (demo && !running) runDemo(demoFixed ? Number(demoFixed) : performance.now());
+  if (params.get("m") && !loop.started) { loop.started = true; setMode(params.get("m")); }
   detect();
   updateAvatar();
   updatePerson();
